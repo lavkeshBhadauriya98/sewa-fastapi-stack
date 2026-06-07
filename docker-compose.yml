@@ -1,0 +1,74 @@
+services:
+  sewa-app-tier:
+    build: ./app
+    container_name: fastapi_web_prod
+    restart: always
+    environment:
+      - DB_HOST=sewa-db-tier
+      - DB_USER=sewa_ops
+      - MYSQL_DATABASE=sewa_db
+      - DB_PASSWORD_FILE=/run/secrets/db_root_pwd
+    secrets:
+      - db_root_pwd
+    expose:
+      - "8000"
+    depends_on:
+      - sewa-db-tier
+
+  sewa-db-tier:
+    image: mysql:8.0.36
+    container_name: fastapi_mysql_prod
+    restart: always
+    environment:
+      MYSQL_DATABASE: sewa_db
+      MYSQL_USER: sewa_ops
+      MYSQL_PASSWORD_FILE: /run/secrets/db_root_pwd
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/db_root_pwd
+    secrets:
+      - db_root_pwd
+    volumes:
+      - fastapi_db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  sewa-proxy-tier:
+    image: nginx:alpine
+    container_name: fastapi_proxy_prod
+    restart: always
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - sewa-app-tier
+
+  sewa-monitor-tier:
+    image: prom/prometheus:v2.51.0
+    container_name: fastapi_prometheus_prod
+    restart: always
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - sewa-app-tier
+
+  sewa-visual-tier:
+    image: grafana/grafana:10.4.1
+    container_name: fastapi_grafana_prod
+    restart: always
+    ports:
+      - "3000:3000" # This opens port 3000 for your new visual control room
+    depends_on:
+      - sewa-monitor-tier
+
+secrets:
+  db_root_pwd:
+    file: ./secrets_prod_db_pwd.txt
+
+volumes:
+  fastapi_db_data:
+    driver: local

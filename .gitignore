@@ -1,0 +1,6 @@
+# Ignore database passwords
+secrets_prod_db_pwd.txt
+
+# Ignore local database storage data
+fastapi_db_data/
+.env

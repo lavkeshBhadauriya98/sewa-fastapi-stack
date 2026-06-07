@@ -1,0 +1,7 @@
+global:
+  scrape_interval: 15s # The nurse checks the application vitals every 15 seconds
+
+scrape_configs:
+  - job_name: 'sewa-fastapi-app'
+    static_configs:
+      - targets: ['sewa-app-tier:8000'] # Docker uses the container service name as the domain url!
